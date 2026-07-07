@@ -1,0 +1,24 @@
+# Datos y bases de datos (no se suben; se generan con el pipeline)
+data/
+*.db
+*.db-wal
+*.db-shm
+
+# Cachés del pipeline
+pipeline/.venv/
+pipeline/__pycache__/
+**/__pycache__/
+*.pyc
+
+# Web / Node
+web/node_modules/
+web/.next/
+web/out/
+web/.env*
+!web/.env.example
+
+# Logs y temporales
+*.log
+
+# Artefacto de seleniumbase
+downloaded_files/
