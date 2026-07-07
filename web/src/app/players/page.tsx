@@ -1,7 +1,19 @@
 import Link from "next/link";
 import { getFilterOptions, searchPlayers, type PercentileFilter } from "@/lib/queries";
-import { CATEGORIES, DEFAULT_TABLE_COLS, METRICS, METRIC_BY_KEY, POS_LABELS } from "@/lib/metrics";
+import {
+  CATEGORIES,
+  DEFAULT_TABLE_COLS,
+  METRICS,
+  METRIC_BY_KEY,
+  POS_LABELS,
+  categoryLabel,
+  metricLabel,
+  metricShort,
+  posLabel,
+  posDetailLabel,
+} from "@/lib/metrics";
 import { fmtMetric, fmt, seasonLabel, fmtValue } from "@/lib/format";
+import { getI18n, type Locale, type Translator } from "@/lib/i18n";
 
 export const dynamic = "force-dynamic";
 
@@ -36,10 +48,12 @@ function MetricSelect({
   name,
   defaultValue,
   placeholder,
+  locale,
 }: {
   name: string;
   defaultValue: string;
   placeholder: string;
+  locale: Locale;
 }) {
   return (
     <select
@@ -49,10 +63,10 @@ function MetricSelect({
     >
       <option value="">{placeholder}</option>
       {CATEGORIES.map((cat) => (
-        <optgroup key={cat} label={cat}>
+        <optgroup key={cat} label={categoryLabel(cat, locale)}>
           {METRICS.filter((m) => m.category === cat).map((m) => (
             <option key={m.key} value={m.key}>
-              {m.label}
+              {metricLabel(m, locale)}
             </option>
           ))}
         </optgroup>
@@ -67,6 +81,7 @@ export default async function PlayersPage({
   searchParams: Promise<SP>;
 }) {
   const sp = await searchParams;
+  const { locale, t }: { locale: Locale; t: Translator } = await getI18n();
   const { leagues, seasons, posDetails } = await getFilterOptions();
 
   const per90 = str(sp, "per90") === "1";
@@ -116,79 +131,77 @@ export default async function PlayersPage({
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-bold">Buscador de jugadores</h1>
+      <h1 className="text-2xl font-bold">{t("search_title")}</h1>
 
       <form
         method="GET"
         className="rounded-xl border border-zinc-800 bg-zinc-900/50 p-4 text-sm space-y-3"
       >
         <div className="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-8 gap-3">
-          <input name="q" defaultValue={str(sp, "q")} placeholder="Nombre o equipo…" className={`col-span-2 ${inputCls}`} />
+          <input name="q" defaultValue={str(sp, "q")} placeholder={t("f_name_team")} className={`col-span-2 ${inputCls}`} />
           <select name="league" defaultValue={str(sp, "league")} className="rounded-lg bg-zinc-800 border border-zinc-700 px-2 py-2">
-            <option value="">Todas las ligas</option>
+            <option value="">{t("f_all_leagues")}</option>
             {leagues.map((l) => (
               <option key={l} value={l}>{l}</option>
             ))}
           </select>
           <select name="season" defaultValue={str(sp, "season")} className="rounded-lg bg-zinc-800 border border-zinc-700 px-2 py-2">
-            <option value="">Temporada</option>
+            <option value="">{t("f_season")}</option>
             {seasons.map((s) => (
               <option key={s} value={s}>{seasonLabel(s)}</option>
             ))}
           </select>
           <select name="pos" defaultValue={str(sp, "pos")} className="rounded-lg bg-zinc-800 border border-zinc-700 px-2 py-2">
-            <option value="">Posición</option>
-            {Object.entries(POS_LABELS).map(([k, v]) => (
-              <option key={k} value={k}>{v}</option>
+            <option value="">{t("f_position")}</option>
+            {Object.keys(POS_LABELS).map((k) => (
+              <option key={k} value={k}>{posLabel(k, locale)}</option>
             ))}
           </select>
           <select name="posDetail" defaultValue={str(sp, "posDetail")} className="rounded-lg bg-zinc-800 border border-zinc-700 px-2 py-2">
-            <option value="">Posición exacta</option>
+            <option value="">{t("f_position_exact")}</option>
             {posDetails.map((p) => (
-              <option key={p} value={p}>{p}</option>
+              <option key={p} value={p}>{posDetailLabel(p, locale)}</option>
             ))}
           </select>
-          <input name="maxAge" type="number" min={15} max={45} defaultValue={str(sp, "maxAge")} placeholder="Edad máx." className={inputCls} />
-          <input name="minMinutes" type="number" min={0} step={90} defaultValue={str(sp, "minMinutes")} placeholder="Min. minutos" className={inputCls} />
+          <input name="maxAge" type="number" min={15} max={45} defaultValue={str(sp, "maxAge")} placeholder={t("f_max_age")} className={inputCls} />
+          <input name="minMinutes" type="number" min={0} step={90} defaultValue={str(sp, "minMinutes")} placeholder={t("f_min_minutes")} className={inputCls} />
         </div>
 
         <div className="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-8 gap-3">
-          <input name="maxValue" type="number" min={0} step={1} defaultValue={str(sp, "maxValue")} placeholder="Valor máx. (M€)" className={inputCls} title="Valor de mercado máximo en millones de euros (Transfermarkt)" />
-          <input name="contractBefore" type="date" defaultValue={str(sp, "contractBefore")} className={inputCls} title="Contrato que termina antes de esta fecha" />
+          <input name="maxValue" type="number" min={0} step={1} defaultValue={str(sp, "maxValue")} placeholder={t("f_max_value")} className={inputCls} />
+          <input name="contractBefore" type="date" defaultValue={str(sp, "contractBefore")} className={inputCls} title={t("s_th_contract")} />
           <div className="col-span-2 flex items-center gap-2">
-            <MetricSelect name="pm1" defaultValue={str(sp, "pm1")} placeholder="Percentil: métrica 1" />
-            <input name="pv1" type="number" min={1} max={99} defaultValue={str(sp, "pv1")} placeholder="p. mín." className={`w-20 ${inputCls}`} />
+            <MetricSelect name="pm1" defaultValue={str(sp, "pm1")} placeholder={t("f_pct_metric1")} locale={locale} />
+            <input name="pv1" type="number" min={1} max={99} defaultValue={str(sp, "pv1")} placeholder={t("f_pct_min")} className={`w-20 ${inputCls}`} />
           </div>
           <div className="col-span-2 flex items-center gap-2">
-            <MetricSelect name="pm2" defaultValue={str(sp, "pm2")} placeholder="Percentil: métrica 2" />
-            <input name="pv2" type="number" min={1} max={99} defaultValue={str(sp, "pv2")} placeholder="p. mín." className={`w-20 ${inputCls}`} />
+            <MetricSelect name="pm2" defaultValue={str(sp, "pm2")} placeholder={t("f_pct_metric2")} locale={locale} />
+            <input name="pv2" type="number" min={1} max={99} defaultValue={str(sp, "pv2")} placeholder={t("f_pct_min")} className={`w-20 ${inputCls}`} />
           </div>
           <label className="flex items-center gap-2 text-zinc-300">
             <input type="checkbox" name="per90" value="1" defaultChecked={per90} className="accent-emerald-500" />
-            Por 90&apos;
+            {t("f_per90")}
           </label>
           <select name="cols" defaultValue={colsParam} className="rounded-lg bg-zinc-800 border border-zinc-700 px-2 py-1.5">
-            <option value="">Resumen (goles, xG, creación, rating)</option>
-            <option value="ustat_npxg,shoot_standard_sh,shoot_standard_sot_pct,sofa_big_chances_missed,sofa_hit_woodwork,std_performance_g_pk">Ataque</option>
-            <option value="sofa_accurate_passes_percentage,sofa_accurate_long_balls,ustat_key_passes,ustat_xa,sofa_big_chances_created,sofa_accurate_crosses">Pase y creación</option>
-            <option value="sofa_successful_dribbles,sofa_successful_dribbles_percentage,sofa_dispossessed,sofa_possession_lost,sofa_total_duels_won_percentage,misc_performance_fld">Posesión y duelos</option>
-            <option value="sofa_tackles,sofa_interceptions,sofa_clearances,sofa_blocked_shots,sofa_aerial_duels_won_percentage,misc_performance_fls">Defensa</option>
-            <option value="gk_performance_save_pct,gk_performance_ga90,gk_performance_cs_pct,gk_penalty_kicks_pksv,sofa_high_claims,sofa_runs_out">Portero</option>
+            <option value="">{t("col_summary")}</option>
+            <option value="ustat_npxg,shoot_standard_sh,shoot_standard_sot_pct,sofa_big_chances_missed,sofa_hit_woodwork,std_performance_g_pk">{t("col_attack")}</option>
+            <option value="sofa_accurate_passes_percentage,sofa_accurate_long_balls,ustat_key_passes,ustat_xa,sofa_big_chances_created,sofa_accurate_crosses">{t("col_pass_creation")}</option>
+            <option value="sofa_successful_dribbles,sofa_successful_dribbles_percentage,sofa_dispossessed,sofa_possession_lost,sofa_total_duels_won_percentage,misc_performance_fld">{t("col_possession")}</option>
+            <option value="sofa_tackles,sofa_interceptions,sofa_clearances,sofa_blocked_shots,sofa_aerial_duels_won_percentage,misc_performance_fls">{t("col_defense")}</option>
+            <option value="gk_performance_save_pct,gk_performance_ga90,gk_performance_cs_pct,gk_penalty_kicks_pksv,sofa_high_claims,sofa_runs_out">{t("col_gk")}</option>
           </select>
         </div>
 
         <div className="flex items-center gap-4">
           <button className="rounded-lg bg-emerald-500 text-zinc-950 font-semibold px-4 py-2 hover:bg-emerald-400">
-            Filtrar
+            {t("f_filter")}
           </button>
           <Link href="/players" className="text-zinc-400 hover:text-zinc-200">
-            Limpiar
+            {t("f_clear")}
           </Link>
-          <span className="text-zinc-400">{`${total.toLocaleString("es-ES")} resultados`}</span>
+          <span className="text-zinc-400">{`${total.toLocaleString("es-ES")} ${t("f_results")}`}</span>
           {pctFilters.length > 0 ? (
-            <span className="text-xs text-emerald-400">
-              {`Percentiles vs. misma posición y temporada, mín. 450'`}
-            </span>
+            <span className="text-xs text-emerald-400">{t("f_pct_note")}</span>
           ) : null}
         </div>
       </form>
@@ -198,26 +211,26 @@ export default async function PlayersPage({
           <thead className="bg-zinc-900 text-zinc-400 text-xs uppercase tracking-wide">
             <tr>
               <th className="px-3 py-2 text-left">
-                <Link href={`/players${sortLink("player")}`}>Jugador{arrow("player")}</Link>
+                <Link href={`/players${sortLink("player")}`}>{t("th_player")}{arrow("player")}</Link>
               </th>
-              <th className="px-3 py-2 text-left">Equipo</th>
-              <th className="px-3 py-2 text-left">Liga</th>
-              <th className="px-3 py-2">Pos</th>
+              <th className="px-3 py-2 text-left">{t("th_team")}</th>
+              <th className="px-3 py-2 text-left">{t("th_league")}</th>
+              <th className="px-3 py-2">{t("th_pos")}</th>
               <th className="px-3 py-2">
-                <Link href={`/players${sortLink("age")}`}>Edad{arrow("age")}</Link>
-              </th>
-              <th className="px-3 py-2">
-                <Link href={`/players${sortLink("minutes")}`}>Min{arrow("minutes")}</Link>
+                <Link href={`/players${sortLink("age")}`}>{t("th_age")}{arrow("age")}</Link>
               </th>
               <th className="px-3 py-2">
-                <Link href={`/players${sortLink("value")}`}>Valor{arrow("value")}</Link>
+                <Link href={`/players${sortLink("minutes")}`}>{t("th_min")}{arrow("minutes")}</Link>
+              </th>
+              <th className="px-3 py-2">
+                <Link href={`/players${sortLink("value")}`}>{t("th_value")}{arrow("value")}</Link>
               </th>
               {tableCols.map((k) => {
                 const m = METRIC_BY_KEY.get(k)!;
                 return (
-                  <th key={k} className="px-3 py-2 whitespace-nowrap" title={m.label}>
+                  <th key={k} className="px-3 py-2 whitespace-nowrap" title={metricLabel(m, locale)}>
                     <Link href={`/players${sortLink(k)}`}>
-                      {m.short ?? m.label}
+                      {metricShort(m, locale)}
                       {arrow(k)}
                     </Link>
                   </th>
@@ -235,8 +248,8 @@ export default async function PlayersPage({
                 </td>
                 <td className="px-3 py-2 text-zinc-400">{r.team}</td>
                 <td className="px-3 py-2 text-zinc-500 text-xs">{r.league}</td>
-                <td className="px-3 py-2 text-center text-zinc-400" title={(r.tm_position as string) ?? ""}>
-                  {(r.tm_position as string) ?? r.pos_group}
+                <td className="px-3 py-2 text-center text-zinc-400">
+                  {posDetailLabel(r.tm_position as string | null, locale) ?? posLabel((r.pos_group as string) ?? "", locale)}
                 </td>
                 <td className="px-3 py-2 text-center font-mono">{r.age_years ? Math.floor(r.age_years) : "–"}</td>
                 <td className="px-3 py-2 text-right font-mono text-zinc-400">{fmt(r.minutes, 0)}</td>
@@ -265,7 +278,7 @@ export default async function PlayersPage({
             {rows.length === 0 ? (
               <tr>
                 <td colSpan={7 + tableCols.length} className="px-3 py-8 text-center text-zinc-500">
-                  Sin resultados con estos filtros.
+                  {t("no_results")}
                 </td>
               </tr>
             ) : null}
@@ -276,13 +289,13 @@ export default async function PlayersPage({
       <div className="flex items-center gap-3 text-sm">
         {page > 1 ? (
           <Link href={`/players${buildQuery(sp, { page: String(page - 1) })}`} className="rounded-lg border border-zinc-700 px-3 py-1.5 hover:border-emerald-400">
-            ← Anterior
+            {t("prev")}
           </Link>
         ) : null}
-        <span className="text-zinc-400">{`Página ${page} de ${totalPages}`}</span>
+        <span className="text-zinc-400">{t("page_of", { a: page, b: totalPages })}</span>
         {page < totalPages ? (
           <Link href={`/players${buildQuery(sp, { page: String(page + 1) })}`} className="rounded-lg border border-zinc-700 px-3 py-1.5 hover:border-emerald-400">
-            Siguiente →
+            {t("next")}
           </Link>
         ) : null}
       </div>

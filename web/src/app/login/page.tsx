@@ -1,6 +1,7 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { AUTH_COOKIE, authEnabled, expectedToken } from "@/lib/auth";
+import { getI18n } from "@/lib/i18n";
 
 export const dynamic = "force-dynamic";
 
@@ -30,6 +31,7 @@ export default async function LoginPage({
   searchParams: Promise<{ e?: string; next?: string }>;
 }) {
   const { e, next } = await searchParams;
+  const { t } = await getI18n();
 
   // si no hay contraseña configurada, no tiene sentido esta página
   if (!authEnabled()) redirect("/");
@@ -44,19 +46,19 @@ export default async function LoginPage({
           <h1 className="text-xl font-bold">
             <span className="text-emerald-400">Analytic</span> Scouter
           </h1>
-          <p className="text-sm text-zinc-400 mt-1">Introduce la contraseña para acceder.</p>
+          <p className="text-sm text-zinc-400 mt-1">{t("login_prompt")}</p>
         </div>
         <input type="hidden" name="next" value={next ?? "/"} />
         <input
           name="password"
           type="password"
           autoFocus
-          placeholder="Contraseña"
+          placeholder={t("login_password")}
           className="w-full rounded-lg bg-zinc-800 border border-zinc-700 px-3 py-2 text-sm placeholder:text-zinc-500"
         />
-        {e ? <p className="text-sm text-red-400">Contraseña incorrecta.</p> : null}
+        {e ? <p className="text-sm text-red-400">{t("login_wrong")}</p> : null}
         <button className="w-full rounded-lg bg-emerald-500 text-zinc-950 font-semibold px-4 py-2 text-sm hover:bg-emerald-400">
-          Entrar
+          {t("login_enter")}
         </button>
       </form>
     </div>

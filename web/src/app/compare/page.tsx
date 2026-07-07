@@ -1,9 +1,9 @@
 import Link from "next/link";
 import { getPlayerRows, getPercentiles, searchPlayerNames } from "@/lib/queries";
-import { METRIC_BY_KEY, POS_LABELS, radarTemplateFor } from "@/lib/metrics";
-import { fmtMetric } from "@/lib/format";
+import { METRIC_BY_KEY, metricLabel, metricShort, posLabel, radarTemplateFor } from "@/lib/metrics";
+import { fmtMetric, pctTextColor } from "@/lib/format";
 import { PlayerRadar } from "@/components/Radar";
-import { pctTextColor } from "@/lib/format";
+import { getI18n } from "@/lib/i18n";
 
 export const dynamic = "force-dynamic";
 
@@ -19,20 +19,21 @@ async function PlayerPicker({
   query: string;
   other: string;
 }) {
+  const { locale, t } = await getI18n();
   const results = query ? await searchPlayerNames(query, 8) : [];
   return (
     <div className="rounded-xl border border-zinc-800 bg-zinc-900/50 p-4">
-      <h2 className="font-semibold mb-3">Jugador {slot.toUpperCase()}</h2>
+      <h2 className="font-semibold mb-3">{`${t("cmp_player")} ${slot.toUpperCase()}`}</h2>
       <form method="GET" className="flex gap-2">
         {other ? <input type="hidden" name={slot === "a" ? "b" : "a"} value={other} /> : null}
         <input
           name={`q${slot}`}
           defaultValue={query}
-          placeholder="Buscar por nombre…"
+          placeholder={t("cmp_search_name")}
           className="flex-1 rounded-lg bg-zinc-800 border border-zinc-700 px-3 py-2 text-sm placeholder:text-zinc-500"
         />
         <button className="rounded-lg border border-zinc-700 px-3 py-2 text-sm hover:border-emerald-400">
-          Buscar
+          {t("cmp_search")}
         </button>
       </form>
       {results.length > 0 ? (
@@ -49,7 +50,7 @@ async function PlayerPicker({
                 >
                   {r.player}{" "}
                   <span className="text-zinc-500">
-                    · {r.team} · {r.pos_group}
+                    · {r.team} · {posLabel(r.pos_group, locale)}
                   </span>
                 </Link>
               </li>
@@ -67,6 +68,7 @@ export default async function ComparePage({
   searchParams: Promise<SP>;
 }) {
   const sp = await searchParams;
+  const { locale, t } = await getI18n();
   const aKey = str(sp, "a");
   const bKey = str(sp, "b");
 
@@ -95,7 +97,7 @@ export default async function ComparePage({
     const radarData = radarKeys.map((k) => {
       const m = METRIC_BY_KEY.get(k)!;
       return {
-        metric: m.short ?? m.label,
+        metric: metricShort(m, locale),
         a: byKeyA.get(k)?.percentile ?? 0,
         b: byKeyB.get(k)?.percentile ?? 0,
       };
@@ -105,8 +107,7 @@ export default async function ComparePage({
       <div className="grid lg:grid-cols-2 gap-6">
         <div className="rounded-xl border border-zinc-800 bg-zinc-900/50 p-4">
           <p className="text-xs text-zinc-500 mb-2">
-            Percentiles vs. {POS_LABELS[posGroup]?.toLowerCase() ?? posGroup} (plantilla de{" "}
-            {a.player}). Ambos comparados contra su propia temporada.
+            {t("cmp_note", { pos: posLabel(posGroup, locale).toLowerCase(), player: a.player })}
           </p>
           <PlayerRadar data={radarData} nameA={a.player} nameB={b.player} />
         </div>
@@ -114,7 +115,7 @@ export default async function ComparePage({
           <table className="w-full text-sm">
             <thead className="text-xs uppercase text-zinc-500">
               <tr>
-                <th className="text-left py-2">Métrica</th>
+                <th className="text-left py-2">{t("cmp_metric")}</th>
                 <th className="text-right py-2 text-emerald-400">{a.player}</th>
                 <th className="text-right py-2 text-indigo-400">{b.player}</th>
               </tr>
@@ -128,7 +129,7 @@ export default async function ComparePage({
                 return (
                   <tr key={k}>
                     <td className="py-1.5 text-zinc-300">
-                      {m.label}
+                      {metricLabel(m, locale)}
                       {m.per90 ? " /90" : ""}
                     </td>
                     <td className="py-1.5 text-right font-mono">
@@ -155,7 +156,7 @@ export default async function ComparePage({
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-bold">Comparador de jugadores</h1>
+      <h1 className="text-2xl font-bold">{t("cmp_title")}</h1>
       <div className="grid md:grid-cols-2 gap-4">
         <div>
           {a ? (
@@ -163,7 +164,7 @@ export default async function ComparePage({
               <span className="font-semibold">{a.player}</span>
               <span className="text-zinc-500 text-sm"> · {a.team} · {a.league}</span>
               <Link href={`/compare${bKey ? `?b=${bKey}` : ""}`} className="float-right text-xs text-zinc-400 hover:text-red-400">
-                cambiar ✕
+                {t("cmp_change")}
               </Link>
             </div>
           ) : (
@@ -176,7 +177,7 @@ export default async function ComparePage({
               <span className="font-semibold">{b.player}</span>
               <span className="text-zinc-500 text-sm"> · {b.team} · {b.league}</span>
               <Link href={`/compare${aKey ? `?a=${aKey}` : ""}`} className="float-right text-xs text-zinc-400 hover:text-red-400">
-                cambiar ✕
+                {t("cmp_change")}
               </Link>
             </div>
           ) : (

@@ -11,24 +11,30 @@ import {
   CATEGORIES,
   METRICS,
   METRIC_BY_KEY,
-  POS_LABELS,
+  categoryLabel,
+  metricLabel,
+  metricShort,
+  posLabel,
+  posDetailLabel,
   radarTemplateFor,
 } from "@/lib/metrics";
 import { fmt, fmtMetric, seasonLabel, fmtValue } from "@/lib/format";
+import { getI18n } from "@/lib/i18n";
 import { PercentileBar } from "@/components/PercentileBar";
 import { PlayerRadar } from "@/components/Radar";
 import { addToShortlist } from "@/app/actions";
 
 export const dynamic = "force-dynamic";
 
-const PREFIX_LABELS: [string, string][] = [
-  ["std_", "Estándar"],
-  ["shoot_", "Tiro"],
-  ["ptime_", "Minutos y uso"],
-  ["misc_", "Miscelánea"],
-  ["gk_", "Portero"],
-  ["ustat_", "Understat (xG)"],
-  ["sofa_", "Sofascore (duelos, big chances, rating)"],
+// Secciones del volcado "todas las métricas" (prefijo de columna -> etiqueta ES/EN)
+const PREFIX_LABELS: [string, string, string][] = [
+  ["std_", "Estándar", "Standard"],
+  ["shoot_", "Tiro", "Shooting"],
+  ["ptime_", "Minutos y uso", "Minutes & usage"],
+  ["misc_", "Miscelánea", "Miscellaneous"],
+  ["gk_", "Portero", "Goalkeeping"],
+  ["ustat_", "Understat (xG)", "Understat (xG)"],
+  ["sofa_", "Sofascore (duelos, big chances, rating)", "Sofascore (duels, big chances, rating)"],
 ];
 
 export default async function PlayerPage({
@@ -40,6 +46,7 @@ export default async function PlayerPage({
 }) {
   const { key } = await params;
   const { season: seasonParam } = await searchParams;
+  const { locale, t } = await getI18n();
   const rows = await getPlayerRows(key);
   if (rows.length === 0) notFound();
 
@@ -59,15 +66,13 @@ export default async function PlayerPage({
   );
   const pctByKey = new Map(percentiles.map((p) => [p.key, p]));
 
-  // solo metricas con datos en esta temporada (FBref perdio las stats
-  // avanzadas en 2025-26; el radar se adapta a lo disponible)
   const radarKeys = radarTemplateFor(posGroup).filter(
     (k) => pctByKey.get(k)?.percentile != null
   );
   const radarData = radarKeys.map((k) => {
     const m = METRIC_BY_KEY.get(k)!;
     return {
-      metric: m.short ?? m.label,
+      metric: metricShort(m, locale),
       a: pctByKey.get(k)?.percentile ?? 0,
     };
   });
@@ -85,6 +90,7 @@ export default async function PlayerPage({
   const tmContract = main.tm_contract_until as string | null | undefined;
   const tmFoot = main.tm_foot as string | null | undefined;
   const tmHeight = main.tm_height_cm as number | null | undefined;
+  const posText = `${posDetailLabel(tmPos, locale) ?? posLabel(posGroup, locale)} (${main.pos})`;
 
   return (
     <div className="space-y-8">
@@ -113,24 +119,23 @@ export default async function PlayerPage({
           </p>
           <p className="text-zinc-300 mt-2 text-sm flex flex-wrap gap-x-5 gap-y-1">
             <span>
-              <span className="text-zinc-500">Posición:</span>{" "}
-              {tmPos ? `${tmPos} (${main.pos})` : `${POS_LABELS[posGroup] ?? posGroup} (${main.pos})`}
+              <span className="text-zinc-500">{t("p_position")}:</span> {posText}
             </span>
             <span>
-              <span className="text-zinc-500">Edad:</span>{" "}
+              <span className="text-zinc-500">{t("p_age")}:</span>{" "}
               {main.age_years ? Math.floor(main.age_years) : "–"}
             </span>
             <span>
-              <span className="text-zinc-500">Nacionalidad:</span> {main.nation ?? "–"}
+              <span className="text-zinc-500">{t("p_nationality")}:</span> {main.nation ?? "–"}
             </span>
             <span>
-              <span className="text-zinc-500">Minutos:</span> {fmt(main.minutes, 0)}
+              <span className="text-zinc-500">{t("p_minutes")}:</span> {fmt(main.minutes, 0)}
             </span>
           </p>
           {teamCtx ? (
             <p className="text-zinc-400 mt-1 text-xs">
-              {`Contexto del equipo: ${[
-                teamCtx.t_poss != null ? `posesión ${fmt(teamCtx.t_poss, 1)}%` : null,
+              {`${t("p_team_context")}: ${[
+                teamCtx.t_poss != null ? `${t("p_possession")} ${fmt(teamCtx.t_poss, 1)}%` : null,
                 teamCtx.xg_for != null ? `xG ${fmt(teamCtx.xg_for, 1)}` : null,
                 teamCtx.xg_against != null ? `xGA ${fmt(teamCtx.xg_against, 1)}` : null,
                 teamCtx.ppda != null ? `PPDA ${fmt(teamCtx.ppda, 1)}` : null,
@@ -142,17 +147,17 @@ export default async function PlayerPage({
           {tmValue || tmContract || tmFoot || tmHeight ? (
             <p className="text-zinc-300 mt-1 text-sm flex flex-wrap gap-x-5 gap-y-1">
               <span>
-                <span className="text-zinc-500">Valor:</span>{" "}
+                <span className="text-zinc-500">{t("p_value")}:</span>{" "}
                 <span className="text-emerald-400 font-semibold">{fmtValue(tmValue)}</span>
               </span>
               <span>
-                <span className="text-zinc-500">Contrato hasta:</span> {tmContract ?? "–"}
+                <span className="text-zinc-500">{t("p_contract_until")}:</span> {tmContract ?? "–"}
               </span>
               <span>
-                <span className="text-zinc-500">Pie:</span> {tmFoot ?? "–"}
+                <span className="text-zinc-500">{t("p_foot")}:</span> {tmFoot ?? "–"}
               </span>
               <span>
-                <span className="text-zinc-500">Altura:</span>{" "}
+                <span className="text-zinc-500">{t("p_height")}:</span>{" "}
                 {tmHeight ? `${tmHeight} cm` : "–"}
               </span>
             </p>
@@ -164,7 +169,7 @@ export default async function PlayerPage({
             <input
               name="list"
               list="shortlist-names"
-              placeholder="Lista (General)"
+              placeholder={t("p_list_placeholder")}
               className="rounded-lg bg-zinc-800 border border-zinc-700 px-3 py-2 text-sm placeholder:text-zinc-500 w-36"
             />
             <datalist id="shortlist-names">
@@ -174,27 +179,27 @@ export default async function PlayerPage({
             </datalist>
             <input
               name="note"
-              placeholder="Nota (opcional)"
+              placeholder={t("p_note_placeholder")}
               className="rounded-lg bg-zinc-800 border border-zinc-700 px-3 py-2 text-sm placeholder:text-zinc-500"
             />
             <button className="rounded-lg bg-emerald-500 text-zinc-950 font-semibold px-4 py-2 text-sm hover:bg-emerald-400 whitespace-nowrap">
-              + Shortlist
+              {t("p_add_shortlist")}
             </button>
           </form>
           <Link
             href={`/player/${key}/report${main.season ? `?season=${main.season}` : ""}`}
             className="text-sm text-zinc-400 hover:text-emerald-400"
           >
-            Informe imprimible →
+            {t("p_printable")}
           </Link>
         </div>
       </section>
 
       <section className="grid lg:grid-cols-2 gap-6">
         <div className="rounded-xl border border-zinc-800 bg-zinc-900/50 p-4">
-          <h2 className="font-semibold mb-2">Radar de percentiles</h2>
+          <h2 className="font-semibold mb-2">{t("p_radar")}</h2>
           <p className="text-xs text-zinc-500 mb-2">
-            {`vs. ${POS_LABELS[posGroup]?.toLowerCase() ?? posGroup} de las 5 grandes ligas, misma temporada, mín. 450' (${cohortN} jugadores). Métricas de volumen por 90'.`}
+            {t("p_radar_note", { pos: posLabel(posGroup, locale).toLowerCase(), n: cohortN })}
           </p>
           <PlayerRadar data={radarData} nameA={main.player} />
           <div className="text-right">
@@ -202,13 +207,13 @@ export default async function PlayerPage({
               href={`/compare?a=${key}`}
               className="text-sm text-emerald-400 hover:underline"
             >
-              Comparar con otro jugador →
+              {t("p_compare_link")}
             </Link>
           </div>
         </div>
 
         <div className="rounded-xl border border-zinc-800 bg-zinc-900/50 p-4 max-h-[520px] overflow-y-auto">
-          <h2 className="font-semibold mb-3">Percentiles por categoría</h2>
+          <h2 className="font-semibold mb-3">{t("p_percentiles_by_cat")}</h2>
           {CATEGORIES.map((cat) => {
             const items = profileMetrics.filter((m) => m.category === cat);
             if (items.length === 0) return null;
@@ -216,7 +221,9 @@ export default async function PlayerPage({
             if (visible.length === 0) return null;
             return (
               <div key={cat} className="mb-4">
-                <h3 className="text-xs uppercase tracking-wide text-zinc-500 mb-1">{cat}</h3>
+                <h3 className="text-xs uppercase tracking-wide text-zinc-500 mb-1">
+                  {categoryLabel(cat, locale)}
+                </h3>
                 {visible.map((m) => {
                   const p = pctByKey.get(m.key)!;
                   const shown = m.per90 ? p.value : p.raw;
@@ -224,7 +231,7 @@ export default async function PlayerPage({
                   return (
                     <PercentileBar
                       key={m.key}
-                      label={m.label + (m.per90 ? " /90" : "")}
+                      label={metricLabel(m, locale) + (m.per90 ? " /90" : "")}
                       valueText={fmtMetric(shown, { ...m, decimals })}
                       percentile={p.percentile}
                     />
@@ -238,9 +245,12 @@ export default async function PlayerPage({
 
       {similar.length > 0 ? (
         <section className="rounded-xl border border-zinc-800 bg-zinc-900/50 p-4">
-          <h2 className="font-semibold mb-1">Jugadores similares</h2>
+          <h2 className="font-semibold mb-1">{t("p_similar")}</h2>
           <p className="text-xs text-zinc-500 mb-3">
-            {`Distancia entre perfiles de percentiles (${POS_LABELS[posGroup]?.toLowerCase() ?? posGroup}, temporada ${seasonLabel(main.season)}, todas las ligas).`}
+            {t("p_similar_note", {
+              pos: posLabel(posGroup, locale).toLowerCase(),
+              season: seasonLabel(main.season),
+            })}
           </p>
           <div className="grid md:grid-cols-2 gap-x-8">
             {similar.map((s, i) => (
@@ -255,7 +265,7 @@ export default async function PlayerPage({
                   <span className="text-zinc-500">{` · ${s.team}`}</span>
                 </span>
                 <span className="text-zinc-400 text-xs">
-                  {s.age_years ? `${Math.floor(s.age_years)} años` : ""}
+                  {s.age_years ? `${Math.floor(s.age_years)} ${t("p_years")}` : ""}
                 </span>
                 <span className="text-emerald-300/90 font-mono text-xs w-16 text-right">
                   {fmtValue(s.tm_value_eur)}
@@ -269,16 +279,16 @@ export default async function PlayerPage({
 
       {rows.length > 1 ? (
         <section className="rounded-xl border border-zinc-800 bg-zinc-900/50 p-4">
-          <h2 className="font-semibold mb-3">Historial (equipos y temporadas)</h2>
+          <h2 className="font-semibold mb-3">{t("p_history")}</h2>
           <table className="w-full text-sm">
             <thead className="text-zinc-500 text-xs uppercase">
               <tr>
-                <th className="text-left py-1">Temporada</th>
-                <th className="text-left py-1">Equipo</th>
-                <th className="text-left py-1">Liga</th>
-                <th className="text-right py-1">Min</th>
-                <th className="text-right py-1">Goles</th>
-                <th className="text-right py-1">Asist.</th>
+                <th className="text-left py-1">{t("p_th_season")}</th>
+                <th className="text-left py-1">{t("th_team")}</th>
+                <th className="text-left py-1">{t("th_league")}</th>
+                <th className="text-right py-1">{t("th_min")}</th>
+                <th className="text-right py-1">{t("p_th_goals")}</th>
+                <th className="text-right py-1">{t("p_th_assists")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-zinc-800/70">
@@ -299,10 +309,10 @@ export default async function PlayerPage({
 
       <details className="rounded-xl border border-zinc-800 bg-zinc-900/50 p-4">
         <summary className="font-semibold cursor-pointer select-none">
-          Todas las métricas ({seasonLabel(main.season)}, {main.team})
+          {`${t("p_all_metrics")} (${seasonLabel(main.season)}, ${main.team})`}
         </summary>
         <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-x-8 mt-4">
-          {PREFIX_LABELS.map(([prefix, label]) => {
+          {PREFIX_LABELS.map(([prefix, labelEs, labelEn]) => {
             const entries = Object.entries(main).filter(
               ([k, v]) =>
                 k.startsWith(prefix) &&
@@ -314,18 +324,21 @@ export default async function PlayerPage({
             return (
               <div key={prefix} className="mb-4 break-inside-avoid">
                 <h3 className="text-xs uppercase tracking-wide text-emerald-400/80 mb-1">
-                  {label}
+                  {locale === "en" ? labelEn : labelEs}
                 </h3>
                 <table className="w-full text-xs">
                   <tbody>
-                    {entries.map(([k, v]) => (
-                      <tr key={k} className="border-b border-zinc-800/50">
-                        <td className="py-0.5 text-zinc-400" title={k}>
-                          {METRIC_BY_KEY.get(k)?.label ?? k.slice(prefix.length).replaceAll("_", " ")}
-                        </td>
-                        <td className="py-0.5 text-right font-mono">{fmt(v, 2)}</td>
-                      </tr>
-                    ))}
+                    {entries.map(([k, v]) => {
+                      const m = METRIC_BY_KEY.get(k);
+                      return (
+                        <tr key={k} className="border-b border-zinc-800/50">
+                          <td className="py-0.5 text-zinc-400" title={k}>
+                            {m ? metricLabel(m, locale) : k.slice(prefix.length).replaceAll("_", " ")}
+                          </td>
+                          <td className="py-0.5 text-right font-mono">{fmt(v, 2)}</td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>

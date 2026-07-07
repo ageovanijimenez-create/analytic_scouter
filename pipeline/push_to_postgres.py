@@ -38,6 +38,11 @@ def normalize_url(url: str) -> str:
     # SQLAlchemy exige el prefijo postgresql:// (Railway a veces da postgres://)
     if url.startswith("postgres://"):
         url = url.replace("postgres://", "postgresql://", 1)
+    # Railway (postgres-ssl) exige SSL en conexiones externas; si conectamos a
+    # un host remoto y no se especifica sslmode, forzamos require.
+    host_is_remote = "localhost" not in url and "127.0.0.1" not in url
+    if host_is_remote and "sslmode=" not in url:
+        url += ("&" if "?" in url else "?") + "sslmode=require"
     return url
 
 

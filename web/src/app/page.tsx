@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { getDashboardStats } from "@/lib/queries";
 import { fmt, seasonLabel } from "@/lib/format";
+import { getI18n } from "@/lib/i18n";
 
 function Leaderboard({
   title,
@@ -36,23 +37,24 @@ function Leaderboard({
 export const dynamic = "force-dynamic";
 
 export default async function Home() {
+  const { t } = await getI18n();
   const { totals, topGoals, topXg90, topAssists, topXa90 } = await getDashboardStats();
 
   return (
     <div className="space-y-8">
       <section>
-        <h1 className="text-2xl font-bold mb-1">Panel de scouting</h1>
+        <h1 className="text-2xl font-bold mb-1">{t("dash_title")}</h1>
         <p className="text-zinc-400 text-sm">
-          {`Temporada ${seasonLabel(totals.season)} · datos FBref + Understat + Sofascore`}
+          {`${t("dash_season")} ${seasonLabel(totals.season)} · ${t("dash_subtitle")}`}
         </p>
       </section>
 
       <section className="grid grid-cols-2 md:grid-cols-4 gap-4">
         {[
-          { label: "Jugadores", value: `${totals.players.toLocaleString("es-ES")}` },
-          { label: "Equipos", value: `${totals.teams}` },
-          { label: "Ligas", value: `${totals.leagues}` },
-          { label: "Métricas por jugador", value: "150+" },
+          { label: t("card_players"), value: `${totals.players.toLocaleString("es-ES")}` },
+          { label: t("card_teams"), value: `${totals.teams}` },
+          { label: t("card_leagues"), value: `${totals.leagues}` },
+          { label: t("card_metrics"), value: "150+" },
         ].map((c) => (
           <div
             key={c.label}
@@ -65,10 +67,10 @@ export default async function Home() {
       </section>
 
       <section className="grid md:grid-cols-2 xl:grid-cols-4 gap-4">
-        <Leaderboard title="Máximos goleadores" rows={topGoals} />
-        <Leaderboard title="xG por 90' (mín. 900')" rows={topXg90} decimals={2} />
-        <Leaderboard title="Máximos asistentes" rows={topAssists} />
-        <Leaderboard title="xA por 90' (mín. 900')" rows={topXa90} decimals={2} />
+        <Leaderboard title={t("lb_top_scorers")} rows={topGoals} />
+        <Leaderboard title={t("lb_xg90")} rows={topXg90} decimals={2} />
+        <Leaderboard title={t("lb_top_assists")} rows={topAssists} />
+        <Leaderboard title={t("lb_xa90")} rows={topXa90} decimals={2} />
       </section>
 
       <section className="flex gap-3">
@@ -76,13 +78,13 @@ export default async function Home() {
           href="/players"
           className="rounded-lg bg-emerald-500 text-zinc-950 font-semibold px-4 py-2 text-sm hover:bg-emerald-400"
         >
-          Buscar jugadores →
+          {t("btn_search_players")}
         </Link>
         <Link
           href="/compare"
           className="rounded-lg border border-zinc-700 px-4 py-2 text-sm hover:border-emerald-400"
         >
-          Comparar jugadores
+          {t("btn_compare_players")}
         </Link>
       </section>
     </div>

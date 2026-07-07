@@ -143,7 +143,7 @@ export async function searchPlayers(p: SearchParamsInput) {
     args[`pct${i}`] = f.min / 100;
   });
 
-  let orderBy = "ps.minutes DESC";
+  let orderBy = "minutes DESC";
   const dir = p.dir === "asc" ? "ASC" : "DESC";
   if (p.sort) {
     if (BASE_SORTS[p.sort]) {
@@ -156,17 +156,38 @@ export async function searchPlayers(p: SearchParamsInput) {
 
   const pageSize = 50;
   const page = Math.max(1, p.page ?? 1);
-  const withSql = ctes.length ? `WITH ${ctes.join(", ")}` : "";
-  const fromSql = `FROM player_season ps ${joins.join(" ")} WHERE ${where.join(" AND ")}`;
+
+  // Año de inicio de la temporada, en SQL: '2526' -> 2025, '2026' (natural) -> 2026.
+  const seasonStart = `(CASE
+      WHEN CAST(substr(ps.season,3,2) AS int) = CAST(substr(ps.season,1,2) AS int) + 1
+      THEN 2000 + CAST(substr(ps.season,1,2) AS int)
+      ELSE CAST(ps.season AS int) END)`;
+
+  // Una fila por jugador: la temporada más reciente que pase los filtros
+  // (si se filtró por una temporada concreta, será esa). El perfil ya permite
+  // ver el resto de temporadas.
+  const dedup = [
+    ...ctes,
+    `filtered AS (
+       SELECT ps.*, ${seasonStart} AS _sy
+       FROM player_season ps ${joins.join(" ")} WHERE ${where.join(" AND ")}
+     )`,
+    `ranked AS (
+       SELECT *, ROW_NUMBER() OVER (
+         PARTITION BY player_key ORDER BY _sy DESC, minutes DESC NULLS LAST
+       ) rn FROM filtered
+     )`,
+  ];
+  const withSql = `WITH ${dedup.join(", ")}`;
 
   const totalRow = await queryOne<{ n: number }>(
-    `${withSql} SELECT COUNT(*)::int n ${fromSql}`,
+    `${withSql} SELECT COUNT(*)::int n FROM ranked WHERE rn = 1`,
     args
   );
   const total = totalRow?.n ?? 0;
 
   const rows = await query<PlayerRow>(
-    `${withSql} SELECT ps.* ${fromSql}
+    `${withSql} SELECT * FROM ranked WHERE rn = 1
      ORDER BY ${orderBy}
      LIMIT ${pageSize} OFFSET ${(page - 1) * pageSize}`,
     args

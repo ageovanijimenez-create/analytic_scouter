@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { getFilterOptions, getTeams } from "@/lib/queries";
 import { fmt, seasonLabel } from "@/lib/format";
+import { getI18n } from "@/lib/i18n";
 
 export const dynamic = "force-dynamic";
 
@@ -13,6 +14,7 @@ export default async function TeamsPage({
   searchParams: Promise<SP>;
 }) {
   const sp = await searchParams;
+  const { t } = await getI18n();
   const { leagues, seasons } = await getFilterOptions();
   const league = str(sp, "league");
   const season = str(sp, "season") || seasons[0] || "";
@@ -20,11 +22,11 @@ export default async function TeamsPage({
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-bold">Equipos</h1>
+      <h1 className="text-2xl font-bold">{t("teams_title")}</h1>
 
       <form method="GET" className="flex flex-wrap gap-3 text-sm">
         <select name="league" defaultValue={league} className="rounded-lg bg-zinc-800 border border-zinc-700 px-2 py-2">
-          <option value="">Todas las ligas</option>
+          <option value="">{t("f_all_leagues")}</option>
           {leagues.map((l) => (
             <option key={l} value={l}>{l}</option>
           ))}
@@ -35,31 +37,30 @@ export default async function TeamsPage({
           ))}
         </select>
         <button className="rounded-lg bg-emerald-500 text-zinc-950 font-semibold px-4 py-2 hover:bg-emerald-400">
-          Filtrar
+          {t("f_filter")}
         </button>
       </form>
 
       {rows.length === 0 ? (
         <div className="rounded-xl border border-zinc-800 bg-zinc-900/50 p-8 text-center text-zinc-500">
-          Sin datos de equipos todavía. Ejecuta{" "}
-          <code className="text-emerald-400">pipeline\teams.py</code> para generarlos.
+          {t("teams_empty")}
         </div>
       ) : (
         <div className="overflow-x-auto rounded-xl border border-zinc-800">
           <table className="w-full text-sm">
             <thead className="bg-zinc-900 text-zinc-400 text-xs uppercase tracking-wide">
               <tr>
-                <th className="px-3 py-2 text-left">Equipo</th>
-                <th className="px-3 py-2 text-left">Liga</th>
-                <th className="px-3 py-2" title="Puntos (Understat, solo Big 5)">Pts</th>
-                <th className="px-3 py-2" title="Puntos esperados">xPts</th>
-                <th className="px-3 py-2">GF</th>
-                <th className="px-3 py-2">GC</th>
+                <th className="px-3 py-2 text-left">{t("th_team")}</th>
+                <th className="px-3 py-2 text-left">{t("th_league")}</th>
+                <th className="px-3 py-2">{t("th_pts")}</th>
+                <th className="px-3 py-2">{t("th_xpts")}</th>
+                <th className="px-3 py-2">{t("th_gf")}</th>
+                <th className="px-3 py-2">{t("th_ga")}</th>
                 <th className="px-3 py-2">xG</th>
                 <th className="px-3 py-2">xGA</th>
-                <th className="px-3 py-2" title="Pases del rival por acción defensiva: menos = presión más alta">PPDA</th>
-                <th className="px-3 py-2" title="% de posesión (FBref)">Pos%</th>
-                <th className="px-3 py-2" title="Edad media">Edad</th>
+                <th className="px-3 py-2" title="Pases del rival por acción defensiva">{t("th_ppda")}</th>
+                <th className="px-3 py-2">{t("th_poss")}</th>
+                <th className="px-3 py-2">{t("th_age")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-zinc-800/70">

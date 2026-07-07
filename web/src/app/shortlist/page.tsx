@@ -2,6 +2,8 @@ import Link from "next/link";
 import { query } from "@/lib/db";
 import { fmt, fmtValue } from "@/lib/format";
 import { removeFromShortlist } from "@/app/actions";
+import { getI18n } from "@/lib/i18n";
+import { posDetailLabel, posLabel } from "@/lib/metrics";
 
 export const dynamic = "force-dynamic";
 
@@ -26,6 +28,7 @@ type ShortlistRow = {
 };
 
 export default async function ShortlistPage() {
+  const { locale, t } = await getI18n();
   const rows = await query<ShortlistRow>(
     `SELECT s.id, s.name, s.player_key, s.note, s.created_at,
             p.player, p.team, p.league, p.pos_group, p.age_years, p.minutes,
@@ -44,17 +47,14 @@ export default async function ShortlistPage() {
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-bold">Shortlists</h1>
-      <p className="text-zinc-400 text-sm">
-        Jugadores marcados para seguimiento, organizados por lista. Añade
-        jugadores (y crea listas nuevas) desde el perfil de cada jugador.
-      </p>
+      <h1 className="text-2xl font-bold">{t("s_title")}</h1>
+      <p className="text-zinc-400 text-sm">{t("s_intro")}</p>
 
       {rows.length === 0 ? (
         <div className="rounded-xl border border-zinc-800 bg-zinc-900/50 p-8 text-center text-zinc-500">
-          Aún no hay jugadores.{" "}
+          {t("s_empty")}{" "}
           <Link href="/players" className="text-emerald-400 hover:underline">
-            Buscar jugadores →
+            {t("s_search_players")}
           </Link>
         </div>
       ) : (
@@ -65,16 +65,16 @@ export default async function ShortlistPage() {
               <table className="w-full text-sm">
                 <thead className="bg-zinc-900 text-zinc-400 text-xs uppercase tracking-wide">
                   <tr>
-                    <th className="px-3 py-2 text-left">Jugador</th>
-                    <th className="px-3 py-2 text-left">Equipo</th>
-                    <th className="px-3 py-2 text-left">Posición</th>
-                    <th className="px-3 py-2">Edad</th>
-                    <th className="px-3 py-2">Valor</th>
-                    <th className="px-3 py-2">Contrato</th>
-                    <th className="px-3 py-2">Min</th>
-                    <th className="px-3 py-2">Goles</th>
+                    <th className="px-3 py-2 text-left">{t("th_player")}</th>
+                    <th className="px-3 py-2 text-left">{t("th_team")}</th>
+                    <th className="px-3 py-2 text-left">{t("s_th_position")}</th>
+                    <th className="px-3 py-2">{t("th_age")}</th>
+                    <th className="px-3 py-2">{t("th_value")}</th>
+                    <th className="px-3 py-2">{t("s_th_contract")}</th>
+                    <th className="px-3 py-2">{t("th_min")}</th>
+                    <th className="px-3 py-2">{t("p_th_goals")}</th>
                     <th className="px-3 py-2">xG</th>
-                    <th className="px-3 py-2 text-left">Nota</th>
+                    <th className="px-3 py-2 text-left">{t("s_th_note")}</th>
                     <th className="px-3 py-2" />
                   </tr>
                 </thead>
@@ -89,7 +89,7 @@ export default async function ShortlistPage() {
                           </Link>
                         </td>
                         <td className="px-3 py-2 text-zinc-400">{r.team ?? "–"}</td>
-                        <td className="px-3 py-2 text-zinc-400">{r.tm_position ?? r.pos_group ?? "–"}</td>
+                        <td className="px-3 py-2 text-zinc-400">{posDetailLabel(r.tm_position, locale) ?? posLabel(r.pos_group ?? "", locale) ?? "–"}</td>
                         <td className="px-3 py-2 text-center font-mono">
                           {r.age_years ? Math.floor(r.age_years) : "–"}
                         </td>
@@ -105,7 +105,7 @@ export default async function ShortlistPage() {
                           <form action={removeFromShortlist}>
                             <input type="hidden" name="id" value={r.id} />
                             <button className="text-zinc-500 hover:text-red-400 text-xs">
-                              Quitar ✕
+                              {t("s_remove")}
                             </button>
                           </form>
                         </td>
